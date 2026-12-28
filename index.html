@@ -3,84 +3,198 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>JAY ALL STOCKS LIVE SCANNER</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JAY ALL STOCKS LIVE PRO</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1220;color:#fff;font-family:Arial}
-header{background:#151f32;padding:20px}
+header{padding:20px;background:#152238}
 h2{color:#39d98a;margin:0 0 8px}
-.container{padding:16px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.card{background:#172338;padding:17px;border-radius:12px}
-.value{font-size:22px;font-weight:bold;margin-top:8px}
-.green{color:#39d98a}
-.red{color:#ff6262}
-input,select{background:#172338;color:white;border:1px solid #34445e;padding:12px;border-radius:8px;width:100%;margin:12px 0}
-button{background:#168b5a;color:white;border:0;padding:12px 18px;border-radius:8px}
-.tablewrap{overflow-x:auto;margin-top:15px}
-table{width:100%;border-collapse:collapse;min-width:550px}
-th,td{padding:13px 9px;border-bottom:1px solid #28364d;text-align:left}
-th{color:#9eafc6}
-.status{color:#ffcf70;margin:14px 0}
+main{padding:15px;max-width:1100px;margin:auto}
+.card{background:#17243a;padding:15px;border-radius:12px;margin-bottom:14px}
+input,select{background:#101b2d;color:white;border:1px solid #354966;padding:14px;border-radius:8px;width:100%;font-size:16px}
+button{background:#168b5a;color:white;border:0;padding:12px 16px;border-radius:8px;cursor:pointer}
+button.secondary{background:#273b58}
+.row{display:flex;gap:9px;align-items:center}
+.row input{flex:1;min-width:0}
+.suggestions{display:none;background:#17243a;border-radius:8px;margin-top:5px;overflow:hidden}
+.suggestions button{display:block;width:100%;text-align:left;border-radius:0;background:#17243a;border-bottom:1px solid #30415a}
+#chart{height:520px;width:100%}
+.small{color:#a9b8cc;font-size:13px}
+.watch{display:flex;gap:8px;flex-wrap:wrap}
+.watch button{background:#273b58}
+h3{margin-top:0}
+@media(max-width:600px){#chart{height:430px}.row{flex-wrap:wrap}}
 </style>
 </head>
 <body>
 <header>
-<h2>JAY ALL STOCKS</h2>
-LIVE NSE MARKET SCANNER
+<h2>JAY ALL STOCKS LIVE PRO</h2>
+NSE STOCK SEARCH & LIVE CHART
 </header>
-<div class="container">
-<div class="stats">
-<div class="card">TOTAL STOCKS<div class="value">NSE</div></div>
-<div class="card">SCANNER STATUS<div class="value green">READY</div></div>
+<main>
+<div class="card">
+<h3>Search Your Stock</h3>
+<div class="row">
+<input id="search" placeholder="Search NSE: RELIANCE, TCS, INFY..." autocomplete="off">
+<button onclick="openStock()">OPEN</button>
 </div>
-<input id="search" placeholder="Search stock..." oninput="render()">
-<select id="filter" onchange="render()">
-<option value="ALL">All Stocks</option>
-<option value="BUY">BUY Signals</option>
-<option value="SELL">SELL Signals</option>
+<div class="suggestions" id="suggestions"></div>
+<p class="small">Enter any TradingView NSE ticker symbol.</p>
+</div>
+
+<div class="card">
+<h3 id="stockName">NSE: RELIANCE</h3>
+<div class="row">
+<select id="interval" onchange="loadChart()">
+<option value="1">1 Minute</option>
+<option value="3">3 Minutes</option>
+<option value="5" selected>5 Minutes</option>
+<option value="15">15 Minutes</option>
+<option value="30">30 Minutes</option>
+<option value="60">1 Hour</option>
+<option value="D">1 Day</option>
 </select>
-<button onclick="loadStocks()">Refresh Scanner</button>
-<div class="status" id="status">Waiting for live market data connection...</div>
-<div class="tablewrap">
-<table>
-<thead><tr>
-<th>SYMBOL</th><th>PRICE</th><th>CHANGE %</th><th>SIGNAL</th>
-</tr></thead>
-<tbody id="stocks">
-<tr><td colspan="4">Live data API connection pending</td></tr>
-</tbody>
-</table>
+<button onclick="addWatch()">+ Watchlist</button>
 </div>
 </div>
+
+<div class="card">
+<h3>My Watchlist</h3>
+<div class="watch" id="watchlist"></div>
+</div>
+
+<div class="card">
+<h3>LIVE CANDLESTICK CHART</h3>
+<div id="chart"></div>
+<p class="small">Chart data is supplied by TradingView. Availability and real-time exchange data depend on its market-data permissions.</p>
+</div>
+
+<div class="card">
+<h3>Scanner Status</h3>
+<p id="status">Chart loading...</p>
+<p class="small">Automatic BUY/SELL signals require a connected market-data API and signal engine. No fabricated signals are shown.</p>
+</div>
+</main>
+
 <script>
-let stocks=[];
-async function loadStocks(){
- document.getElementById('status').textContent='Connecting to scanner data server...';
- try{
-  const response=await fetch('/api/scan');
-  if(!response.ok)throw new Error('API unavailable');
-  const data=await response.json();
-  stocks=data.stocks||[];
-  document.getElementById('status').textContent='Data received: '+stocks.length+' stocks';
-  render();
- }catch(e){
-  document.getElementById('status').textContent='Live API not connected yet. No fake prices or signals displayed.';
- }
+let currentSymbol="NSE:RELIANCE";
+const popular=[
+"RELIANCE","TCS","INFY","HDFCBANK",
+"ICICIBANK","SBIN","BHARTIARTL",
+"ITC","LT","AXISBANK","KOTAKBANK",
+"MARUTI","TATAMOTORS","TATASTEEL",
+"ADANIENT","WIPRO","SUNPHARMA",
+"BAJFINANCE","HINDUNILVR","NTPC",
+"POWERGRID","ONGC","BEL","HAL",
+"ETERNAL","TRENT","JIOFIN"
+];
+
+function normalSymbol(value){
+let s=value.trim().toUpperCase().replace(/\s+/g,"");
+if(!s)return "";
+if(s.includes(":"))return s;
+return "NSE:"+s;
 }
-function render(){
- const q=document.getElementById('search').value.toUpperCase();
- const f=document.getElementById('filter').value;
- const filtered=stocks.filter(s=>
-  s.symbol.toUpperCase().includes(q)&&
-  (f==='ALL'||s.signal===f)
- );
- document.getElementById('stocks').innerHTML=filtered.map(s=>
- `<tr><td>${s.symbol}</td><td>${s.price}</td>
- <td>${s.change}%</td><td class="${s.signal==='BUY'?'green':'red'}">${s.signal}</td></tr>`
- ).join('')||'<tr><td colspan="4">No matching stocks</td></tr>';
+
+function loadChart(){
+const interval=document.getElementById("interval").value;
+document.getElementById("stockName").textContent=currentSymbol;
+document.getElementById("status").textContent="Loading "+currentSymbol+" chart...";
+const box=document.getElementById("chart");
+box.innerHTML="";
+const holder=document.createElement("div");
+holder.className="tradingview-widget-container";
+holder.style.height="100%";
+holder.style.width="100%";
+const target=document.createElement("div");
+target.className="tradingview-widget-container__widget";
+target.style.height="100%";
+target.style.width="100%";
+holder.appendChild(target);
+box.appendChild(holder);
+const script=document.createElement("script");
+script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+script.async=true;
+script.innerHTML=JSON.stringify({
+"autosize":true,
+"symbol":currentSymbol,
+"interval":interval,
+"timezone":"Asia/Kolkata",
+"theme":"dark",
+"style":"1",
+"locale":"en",
+"allow_symbol_change":true,
+"calendar":false,
+"details":true,
+"hotlist":false,
+"hide_side_toolbar":false,
+"support_host":"https://www.tradingview.com"
+});
+holder.appendChild(script);
+document.getElementById("status").textContent=
+"Chart requested. Waiting for TradingView data...";
 }
+
+function openStock(){
+const value=document.getElementById("search").value;
+if(!value.trim())return;
+currentSymbol=normalSymbol(value);
+document.getElementById("search").value=currentSymbol;
+document.getElementById("suggestions").style.display="none";
+loadChart();
+}
+
+document.getElementById("search").addEventListener("input",function(){
+const q=this.value.toUpperCase().trim();
+const box=document.getElementById("suggestions");
+if(!q){box.style.display="none";return;}
+const matches=popular.filter(s=>s.includes(q.replace("NSE:","")));
+box.innerHTML="";
+matches.slice(0,8).forEach(s=>{
+const b=document.createElement("button");
+b.textContent="NSE:"+s;
+b.onclick=()=>{
+document.getElementById("search").value="NSE:"+s;
+openStock();
+};
+box.appendChild(b);
+});
+box.style.display="block";
+});
+
+document.getElementById("search").addEventListener("keydown",e=>{
+if(e.key==="Enter")openStock();
+});
+
+function getWatch(){
+try{return JSON.parse(localStorage.getItem("jay_watchlist")||'["NSE:RELIANCE","NSE:TCS"]')}
+catch(e){return ["NSE:RELIANCE","NSE:TCS"]}
+}
+function saveWatch(items){
+localStorage.setItem("jay_watchlist",JSON.stringify(items));
+}
+function addWatch(){
+let items=getWatch();
+if(!items.includes(currentSymbol))items.push(currentSymbol);
+saveWatch(items);
+showWatch();
+}
+function showWatch(){
+const box=document.getElementById("watchlist");
+box.innerHTML="";
+getWatch().forEach(s=>{
+const b=document.createElement("button");
+b.textContent=s;
+b.onclick=()=>{
+currentSymbol=s;
+loadChart();
+};
+box.appendChild(b);
+});
+}
+showWatch();
+loadChart();
 </script>
 </body>
 </html>
