@@ -1,0 +1,86 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAY ALL STOCKS LIVE SCANNER</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#fff;font-family:Arial}
+header{background:#151f32;padding:20px}
+h2{color:#39d98a;margin:0 0 8px}
+.container{padding:16px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:#172338;padding:17px;border-radius:12px}
+.value{font-size:22px;font-weight:bold;margin-top:8px}
+.green{color:#39d98a}
+.red{color:#ff6262}
+input,select{background:#172338;color:white;border:1px solid #34445e;padding:12px;border-radius:8px;width:100%;margin:12px 0}
+button{background:#168b5a;color:white;border:0;padding:12px 18px;border-radius:8px}
+.tablewrap{overflow-x:auto;margin-top:15px}
+table{width:100%;border-collapse:collapse;min-width:550px}
+th,td{padding:13px 9px;border-bottom:1px solid #28364d;text-align:left}
+th{color:#9eafc6}
+.status{color:#ffcf70;margin:14px 0}
+</style>
+</head>
+<body>
+<header>
+<h2>JAY ALL STOCKS</h2>
+LIVE NSE MARKET SCANNER
+</header>
+<div class="container">
+<div class="stats">
+<div class="card">TOTAL STOCKS<div class="value">NSE</div></div>
+<div class="card">SCANNER STATUS<div class="value green">READY</div></div>
+</div>
+<input id="search" placeholder="Search stock..." oninput="render()">
+<select id="filter" onchange="render()">
+<option value="ALL">All Stocks</option>
+<option value="BUY">BUY Signals</option>
+<option value="SELL">SELL Signals</option>
+</select>
+<button onclick="loadStocks()">Refresh Scanner</button>
+<div class="status" id="status">Waiting for live market data connection...</div>
+<div class="tablewrap">
+<table>
+<thead><tr>
+<th>SYMBOL</th><th>PRICE</th><th>CHANGE %</th><th>SIGNAL</th>
+</tr></thead>
+<tbody id="stocks">
+<tr><td colspan="4">Live data API connection pending</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<script>
+let stocks=[];
+async function loadStocks(){
+ document.getElementById('status').textContent='Connecting to scanner data server...';
+ try{
+  const response=await fetch('/api/scan');
+  if(!response.ok)throw new Error('API unavailable');
+  const data=await response.json();
+  stocks=data.stocks||[];
+  document.getElementById('status').textContent='Data received: '+stocks.length+' stocks';
+  render();
+ }catch(e){
+  document.getElementById('status').textContent='Live API not connected yet. No fake prices or signals displayed.';
+ }
+}
+function render(){
+ const q=document.getElementById('search').value.toUpperCase();
+ const f=document.getElementById('filter').value;
+ const filtered=stocks.filter(s=>
+  s.symbol.toUpperCase().includes(q)&&
+  (f==='ALL'||s.signal===f)
+ );
+ document.getElementById('stocks').innerHTML=filtered.map(s=>
+ `<tr><td>${s.symbol}</td><td>${s.price}</td>
+ <td>${s.change}%</td><td class="${s.signal==='BUY'?'green':'red'}">${s.signal}</td></tr>`
+ ).join('')||'<tr><td colspan="4">No matching stocks</td></tr>';
+}
+</script>
+</body>
+</html>
